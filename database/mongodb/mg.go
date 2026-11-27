@@ -80,6 +80,10 @@ func connectMongoDb() {
 	createIndexIfNotExists(mongoClient, PinsCollection, "id_1", bson.D{{Key: "id", Value: 1}}, true)
 	createIndexIfNotExists(mongoClient, PinsCollection, "output_1", bson.D{{Key: "output", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "path_1", bson.D{{Key: "path", Value: 1}}, false)
+	// basicprotocols/metaname polls pins by originalpath prefix every 10s and only
+	// persists its cursor once something matches; with no /metaname pin yet that
+	// poll collection-scans the whole collection each time.
+	createIndexIfNotExists(mongoClient, PinsCollection, "originalpath_1", bson.D{{Key: "originalpath", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "chainname_1", bson.D{{Key: "chainname", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "timestamp_1", bson.D{{Key: "timestamp", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "metaid_1", bson.D{{Key: "metaid", Value: 1}}, false)
