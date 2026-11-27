@@ -80,6 +80,10 @@ func connectMongoDb() {
 	createIndexIfNotExists(mongoClient, PinsCollection, "id_1", bson.D{{Key: "id", Value: 1}}, true)
 	createIndexIfNotExists(mongoClient, PinsCollection, "output_1", bson.D{{Key: "output", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "path_1", bson.D{{Key: "path", Value: 1}}, false)
+	// basicprotocols/metaname polls pins by originalpath prefix every 10s and only
+	// persists its cursor once something matches; with no /metaname pin yet that
+	// poll collection-scans the whole collection each time.
+	createIndexIfNotExists(mongoClient, PinsCollection, "originalpath_1", bson.D{{Key: "originalpath", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "chainname_1", bson.D{{Key: "chainname", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "timestamp_1", bson.D{{Key: "timestamp", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, PinsCollection, "metaid_1", bson.D{{Key: "metaid", Value: 1}}, false)
@@ -104,6 +108,7 @@ func connectMongoDb() {
 	createIndexIfNotExists(mongoClient, MempoolPinsCollection, "id_1", bson.D{{Key: "id", Value: 1}}, true)
 	createIndexIfNotExists(mongoClient, MempoolPinsCollection, "blocked_1", bson.D{{Key: "blocked", Value: 1}}, false)
 	createIndexIfNotExists(mongoClient, MempoolPinsCollection, "isrecommended_1", bson.D{{Key: "isrecommended", Value: 1}}, false)
+	createIndexesIfNotExist(mongoClient, MempoolPinsCollection, mempoolPinsLookupIndexes())
 	createIndexIfNotExists(mongoClient, PinTreeCatalogCollection, "treepath_1", bson.D{{Key: "treepath", Value: 1}}, true)
 
 	createIndexIfNotExists(mongoClient, FollowCollection, "metaid_1", bson.D{{Key: "metaid", Value: 1}}, false)
@@ -287,6 +292,20 @@ func pinLookupIndexes() []indexSpec {
 		Keys:   bson.D{{Key: "createaddress", Value: 1}, {Key: "_id", Value: 1}},
 		Unique: false,
 	}}
+}
+
+// mempoolPinsLookupIndexes backs the mempoolpins lookups that have no index of
+// their own: MetaID info fallback by address/metaid (findMetaIdInfoInMempool),
+// access-pass checks by address, the number fallback in GetPinByNumberOrId, and
+// the timestamp/number sort of the mempool page lists. Without them each call
+// collection-scans the whole collection.
+func mempoolPinsLookupIndexes() []indexSpec {
+	return []indexSpec{
+		{Name: "address_1", Keys: bson.D{{Key: "address", Value: 1}}},
+		{Name: "metaid_1", Keys: bson.D{{Key: "metaid", Value: 1}}},
+		{Name: "number_1", Keys: bson.D{{Key: "number", Value: 1}}},
+		{Name: "timestamp_number_desc", Keys: bson.D{{Key: "timestamp", Value: -1}, {Key: "number", Value: -1}}},
+	}
 }
 
 func UpdateSyncLastIdLog(key string, id primitive.ObjectID) (err error) {
