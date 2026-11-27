@@ -72,6 +72,31 @@ func createIndexIfNotExists(mongoClient *mongo.Database, collectionName, indexNa
 	return nil
 }
 
+// createIndexesIfNotExist creates every index that does not exist yet in one
+// createIndexes command, so MongoDB scans the collection once for all of them
+// instead of once per index.
+func createIndexesIfNotExist(mongoClient *mongo.Database, collectionName string, specs []indexSpec) error {
+	var models []mongo.IndexModel
+	for _, spec := range specs {
+		exists, err := checkIndexExists(mongoClient, collectionName, spec.Name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		models = append(models, mongo.IndexModel{
+			Keys:    spec.Keys,
+			Options: options.Index().SetName(spec.Name).SetUnique(spec.Unique),
+		})
+	}
+	if len(models) == 0 {
+		return nil
+	}
+	_, err := mongoClient.Collection(collectionName).Indexes().CreateMany(context.Background(), models)
+	return err
+}
+
 func syncLastIdLogIndexes() []indexSpec {
 	return []indexSpec{{
 		Name:   "key_1",
